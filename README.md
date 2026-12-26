@@ -1,76 +1,135 @@
-# fmw — minimal dependency-aware work store
+# fmw
 
-A tiny, file-first issue store: **one `<project>/.work/issues.jsonl` per project**, no daemon,
-no server, stdlib-only Python. It keeps the two relationships that proved load-bearing in
-practice — `parent` (epics) and `blocked_by` (ordering) — plus a `ready` computation. It is the
-work layer beneath firstmate, replacing beads' heavy engine with the ~15% of it actually used.
+fmw is a small command-line issue tracker for people and coding agents who want to keep a
+project's tasks in a plain file and ask which ones can be started now.
 
-Rationale + data: `../docs/plans/minimal-work-store-spec.md`.
+Each project has one JSONL file, `<project>/.work/issues.jsonl`. There is no daemon and no
+server. The tool is a single Python script that uses only the standard library. It tracks two
+relationships: `parent` (epics) and `blocked_by` (ordering). It was written as a smaller
+alternative to [beads](https://github.com/steveyegge/beads), and includes a converter from it.
+
+## Example
+
+Run in a directory called `demo`. IDs end in three random characters, so yours will differ.
+
+```console
+$ fmw create "Design the export format" -p 1
+demo-0ao
+$ fmw create "Build the exporter" -p 1 --blocked-by demo-0ao
+demo-via
+$ fmw ready
+demo-0ao       [p1 task open] Design the export format
+$ fmw blocked
+demo-via       [p1 task open] Build the exporter  (blocked-by:demo-0ao)
+$ fmw close demo-0ao
+closed demo-0ao
+$ fmw ready
+demo-via       [p1 task open] Build the exporter
+```
 
 ## Install
 
-It's a single script. Put it on PATH:
+Requires Python 3.8 or later on macOS or Linux.
 
 ```sh
-ln -s "$PWD/fmw" ~/.local/bin/fmw    # or just run ./fmw
+git clone https://github.com/evangstav/fmw.git
+cd fmw
+mkdir -p ~/.local/bin
+ln -s "$PWD/fmw" ~/.local/bin/fmw    # or run ./fmw directly
 ```
 
-Requires Python 3.8+. No dependencies.
-
-## Store resolution (in priority order)
-
-1. `--store <path>`
-2. `$FMW_STORE`
-3. `--project <slug>` → `<root>/<slug>/.work/issues.jsonl` (`--root` or `$FMW_ROOT`, default `~/workspace`)
-4. walk up from the current directory for an existing `.work/issues.jsonl`
+`~/.local/bin` must be on your `PATH`.
 
 ## Commands
 
-```sh
-fmw create "<title>" --project P [--type --priority/-p --parent --repo --assignee --label --blocked-by --body]
-fmw ready   [--assignee A --repo R]     # open issues with no open blocker — the dispatch hot path
-fmw blocked                             # open issues that DO have an open blocker
-fmw list    [--status --parent --label --assignee]
-fmw show    <id>                        # issue + children
-fmw epic    <id>                        # epic + children with done/total rollup
-fmw update  <id> [--status --priority --assignee --parent --title --add-block --rm-block --add-label --rm-label]
-fmw link    <id> [--blocked-by <id> | --parent <id>]
-fmw close   <id> [--reason]
+```text
+fmw create "<title>" [--type T] [-p N] [--parent ID] [--blocked-by ID] [--repo R]
+                     [--assignee A] [--label L] [--body TEXT]
+fmw ready   [--assignee A] [--repo R]    open issues with no open blocker
+fmw blocked                              unfinished issues that have an open blocker
+fmw list    [--status S] [--parent ID] [--label L] [--assignee A]
+fmw show    <id>                         an issue and its children
+fmw epic    <id>                         an epic and its children, with a done/total count
+fmw board                                the whole project as Markdown
+fmw update  <id> [--status S] [-p N] [--title T] [--assignee A] [--parent ID] [--repo R]
+                 [--external URL] [--add-block ID] [--rm-block ID]
+                 [--add-label L] [--rm-label L]
+fmw link    <id> [--blocked-by ID] [--parent ID]
+fmw close   <id> [--reason TEXT]
 ```
 
-Add `--json` to any read command for machine-readable output (what firstmate consumes).
+`create`, `ready`, `blocked`, `list`, `show` and `epic` print JSON when given `--json`.
 
-## Data model
+### Which file is used
+
+Every command picks its store in this order. Flags go after the subcommand.
+
+1. `--store <path>`
+2. `$FMW_STORE`
+3. `--project <slug>`, meaning `<root>/<slug>/.work/issues.jsonl`. The root is `--root`, then
+   `$FMW_ROOT`, then `~/workspace`.
+4. The nearest existing `.work/issues.jsonl`, searching up from the current directory
+5. `.work/issues.jsonl` in the current directory, which `create` will make
+
+## How it works
+
+Each line of the file is one issue:
 
 ```jsonc
 {
-  "id": "admie-jr8",          // <project>-<base36>; stable, never reused
-  "project": "admie",
-  "title": "…",
-  "status": "open",           // open | in_progress | done | deferred
+  "id": "demo-via",           // <project>-<three base-36 characters>
+  "project": "demo",
+  "title": "Build the exporter",
+  "status": "open",           // open | in_progress | blocked | done | deferred
   "type": "task",             // task | bug | feature | epic | chore
-  "priority": 1,              // 0 (highest) … 3
-  "parent": null,             // epic membership (the only hierarchy)
-  "blocked_by": [],           // hard ordering deps
-  "repo": null,               // ship target → firstmate registry → forge/mode/path
-  "assignee": null,           // canonical people.yaml id
-  "labels": [],               // feed review-matrix dimensions
+  "priority": 1,              // lower numbers sort first; default 2
+  "parent": null,             // id of the epic it belongs to
+  "blocked_by": ["demo-0ao"], // ids that must be done first
+  "repo": null,               // free text, for filtering
+  "assignee": null,
+  "labels": [],
   "body": "",
-  "created_at": "…Z", "updated_at": "…Z", "closed_at": null, "close_reason": null
+  "created_at": "2026-01-15T09:00:00Z",
+  "updated_at": "2026-01-15T09:00:00Z",
+  "closed_at": null,
+  "close_reason": null,
+  "external": null            // URL or id of the same item in another tracker
 }
 ```
 
-`ready(i) = i.status == "open" AND every id in i.blocked_by is done` (missing ids count as
-satisfied — cross-project blockers don't wedge the local store).
+An issue is ready when its status is `open` and every id in `blocked_by` is `done`. An id that
+is not in the file counts as done, so a blocker in another project does not hold up this one.
 
-## Test
+Writes go to a temporary file that then replaces the store.
+
+## Converting from beads
+
+```sh
+python3 migrate_beads.py path/to/project
+```
+
+This reads `.beads/issues.jsonl` in the project and writes `.work/issues.jsonl` beside it. The
+beads file is not changed, but an existing `.work/issues.jsonl` is overwritten. Use `--src` to
+read another export and `--out` to write to another project directory. `--people <file.yaml>`
+maps owners to assignee ids and needs PyYAML.
+
+## Limitations
+
+- There is no file locking. If two commands write at the same time, one change can be lost.
+- Every command reads the whole file, and every write rewrites it.
+- `blocked_by` and `parent` ids are not checked. A mistyped blocker counts as done, and a cycle
+  leaves its issues blocked.
+- There is no delete command. Edit the file to remove an issue.
+- The converter has no automated tests.
+
+## Tests
 
 ```sh
 ./test.sh
 ```
 
-## Status
+This is a smoke test of the main commands. It needs Bash and `python3`.
 
-Phase 1 (store + lib + CLI) complete. Next: a beads→`.work` converter (verify `fmw ready`
-matches `bd ready` per project), then firstmate wiring (`fmw ready` in the dispatch loop,
-`fmw close` on merge).
+## Licence
+
+No licence has been chosen yet.
