@@ -132,4 +132,4 @@ This is a smoke test of the main commands. It needs Bash and `python3`.
 
 ## Licence
 
-No licence has been chosen yet.
+[MIT](LICENSE)
