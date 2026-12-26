@@ -69,9 +69,9 @@ def convert_issue(d: dict, type_of: dict, parent_map: dict, amap: dict) -> dict:
         if t == "blocks":
             blocked_by.append(tgt)
         elif t == "parent-child" and self_is_epic and type_of.get(tgt) != "epic":
-            # An epic is blocked by its non-epic children (taxis-style: epic depends_on a
-            # task/feature child). Two memberships do NOT block: a child depending on its
-            # parent epic, and a sub-epic depending on a super-epic (ethniki-style).
+            # An epic is blocked by its non-epic children (some trackers record the edge as
+            # epic depends_on task). Two memberships do NOT block: a child depending on its
+            # parent epic, and a sub-epic depending on a super-epic.
             blocked_by.append(tgt)
     parent = parent_map.get(d["id"])
     return {
