@@ -6,7 +6,7 @@ project's tasks in a plain file and ask which ones can be started now.
 Each project has one JSONL file, `<project>/.work/issues.jsonl`. There is no daemon and no
 server. The tool is a single Python script that uses only the standard library. It tracks two
 relationships: `parent` (epics) and `blocked_by` (ordering). It was written as a smaller
-alternative to [beads](https://github.com/steveyegge/beads), and includes a converter from it.
+alternative to [beads](https://github.com/gastownhall/beads), and includes a converter from it.
 
 ## Example
 
