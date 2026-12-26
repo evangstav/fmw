@@ -41,5 +41,9 @@ check "epic rollup 1/2" "$rollup" "1/2"
 prio=$("$FMW" show "$C" "${S[@]}" --json | python3 -c 'import sys,json;i=json.load(sys.stdin);print(i["priority"], ",".join(i["labels"]))')
 check "update persisted" "$prio" "0 urgent"
 
+# a store path without a directory part writes to the current directory
+(cd "$TMP" && "$FMW" create "Bare path" --store bare.jsonl >/dev/null) || true
+check "bare --store path" "$(cat "$TMP/bare.jsonl" 2>/dev/null | wc -l | tr -d ' ')" "1"
+
 echo "---- $pass passed, $fail failed ----"
 [ "$fail" -eq 0 ]

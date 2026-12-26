@@ -5,7 +5,7 @@ One JSONL file per project (`<project>/.work/issues.jsonl`), no daemon, no serve
 Keeps the only two relationships that proved load-bearing in practice: `parent` (epics)
 and `blocked_by` (ordering), plus a `ready = open AND all blockers done` computation.
 
-See docs/plans/minimal-work-store-spec.md for the rationale.
+See README.md for the data model and usage.
 """
 import argparse
 import json
@@ -69,7 +69,7 @@ def load(store: str) -> list:
 
 
 def save(store: str, issues: list) -> None:
-    os.makedirs(os.path.dirname(store), exist_ok=True)
+    os.makedirs(os.path.dirname(store) or ".", exist_ok=True)
     tmp = store + ".tmp"
     with open(tmp, "w") as f:
         for i in issues:
